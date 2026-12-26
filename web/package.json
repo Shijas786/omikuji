@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "test": "tsx --test scripts/*.test.ts",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit"
   },
