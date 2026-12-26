@@ -1,0 +1,1 @@
+{ "name": "omikuji-server", "private": true, "type": "module", "scripts": { "start": "node index.mjs" }, "dependencies": { "viem": "2.21.55" } }
