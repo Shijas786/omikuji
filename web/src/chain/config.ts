@@ -15,6 +15,7 @@ export const config = json as {
 export const RPC = "https://bsc-testnet-rpc.publicnode.com";
 export const EXPLORER = "https://testnet.bscscan.com";
 export const CBNB_UNIT = 10n ** 12n; // one encrypted unit in wei
+export const FLAP_TAX_SECONDS = 30 * 86_400;
 export const publicClient = createPublicClient({
   chain: bscTestnet,
   transport: fallback([http(RPC), http("https://data-seed-prebsc-1-s1.bnbchain.org:8545")]),
