@@ -1,8 +1,26 @@
-import { ethers } from "ethers"; import fs from "fs";
-const p=new ethers.JsonRpcProvider("https://bsc-testnet-rpc.publicnode.com",97,{staticNetwork:true});
-const w=new ethers.NonceManager(new ethers.Wallet(process.env.PK,p));
-const fhe=["0x9Adac873Ae2f737AF011f0778305Cff0B220ac36","0x24f6bBCd97E2FE90E43cb9C32B89A9828d8Ece08","0x1F7CAD0c05fDED5F988683AdfDB4F242b310cdcB"];
-const wbnb="0xae13d989daC2f0dEbFf460aC112a837C89BAa7cd";
-const d=async(n,...a)=>{const j=JSON.parse(fs.readFileSync(`out/${n}.sol/${n}.json`));const c=await new ethers.ContractFactory(j.abi,j.bytecode.object,w).deploy(...a,{gasPrice:100000000n});await c.waitForDeployment();console.log(n,c.target);return c.target};
-const cbnb=await d("ConfidentialBNB",wbnb,fhe), directory=await d("PotDirectory"), openFourTemplate=await d("OpenFourPotVault",cbnb,directory,fhe), flapFactory=await d("FlapPotVaultFactory",cbnb,directory,fhe);
-fs.writeFileSync("deployments/bsc-testnet.json",JSON.stringify({cbnb,directory,openFourTemplate,flapFactory},null,1));
+/** Deploy the jackpot contracts to BSC testnet and point the server and the web app at them. Needs PRIVATE_KEY. */
+import fs from "node:fs";
+import { ethers } from "ethers";
+
+const MANIFEST = "deployments/bsc-testnet.json";
+const manifest = JSON.parse(fs.readFileSync(MANIFEST, "utf8"));
+const provider = new ethers.JsonRpcProvider("https://bsc-testnet-rpc.publicnode.com", 97, { staticNetwork: true });
+const wallet = new ethers.NonceManager(new ethers.Wallet(process.env.PRIVATE_KEY, provider));
+const fhe = [manifest.zama.acl, manifest.zama.coprocessor, manifest.zama.kms];
+
+async function deploy(name, ...args) {
+  const { abi, bytecode } = JSON.parse(fs.readFileSync(`out/${name}.sol/${name}.json`, "utf8"));
+  const contract = await new ethers.ContractFactory(abi, bytecode.object, wallet).deploy(...args, { gasPrice: 100_000_000n });
+  await contract.waitForDeployment();
+  console.log(name, contract.target);
+  return contract.target;
+}
+
+const startBlock = await provider.getBlockNumber();
+const cbnb = await deploy("ConfidentialBNB", manifest.openFour.wbnb, fhe);
+const directory = await deploy("PotDirectory");
+const openFourTemplate = await deploy("OpenFourPotVault", cbnb, directory, fhe);
+const flapFactory = await deploy("FlapPotVaultFactory", cbnb, directory, fhe);
+
+const next = JSON.stringify({ ...manifest, omikuji: { cbnb, directory, openFourTemplate, flapFactory }, startBlock }, null, 2) + "\n";
+for (const file of [MANIFEST, "../server/bsc-testnet.json", "../web/src/chain/bsc-testnet.json"]) fs.writeFileSync(file, next);

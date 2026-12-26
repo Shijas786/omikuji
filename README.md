@@ -46,7 +46,7 @@ cd ../web && npm ci && npm run dev        # the app
 PRIVATE_KEY=0x... npx tsx scripts/e2e.ts  # launch, trade, lock, draw, open and cash out on BSC testnet
 ```
 
-`CREATE_SIGNER_KEY` must belong to the operator of the OpenFour testnet core in `contracts/deployments/bsc-testnet.json`.
+`CREATE_SIGNER_KEY` must belong to the operator of the OpenFour testnet core in `contracts/deployments/bsc-testnet.json`. Set `TRUST_PROXY=1` only behind a proxy that sets `x-real-ip` itself.
 
 ## Repository
 

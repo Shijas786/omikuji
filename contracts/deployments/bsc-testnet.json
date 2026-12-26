@@ -1,16 +1,20 @@
 {
   "chainId": 97,
   "omikuji": {
-    "cbnb": "0xFccC469A92E1E80C080Ca62b40E15D66fbF5CFc2",
-    "directory": "0x08848A859Ef32ead52f2d51dEe564d0F96FB2E1a",
-    "openFourTemplate": "0xFA65CA30B0C0B385B51162468f25CDbb65C3F229",
-    "flapFactory": "0x8Ad20159A8bb4f255107fA30F2Ab6fA30F1E0FC2"
+    "cbnb": "0xFCD398B5b372294DDe248a962Ab0aD1178A10e8a",
+    "directory": "0xf0887380506BeCF0e3233763670eEFe3C212ea18",
+    "openFourTemplate": "0x32d772459687cBec3Ac8726a4d388CE3051DEc0a",
+    "flapFactory": "0xE9148158B3139d88ac34518e183Dc7A71aF481a6"
   },
   "openFour": {
     "core": "0x16d0edD7968Fc689e759CFdEd8115dcd93b9288e",
     "tools": "0xED94A35A932A8D5e8d13469961FD6E44327D3b59",
     "taxVaultRegistry": "0x08477C50B5831cc22c33C8efAb8FbC97f3ec5864",
-    "wbnb": "0xae13d989daC2f0dEbFf460aC112a837C89BAa7cd"
+    "wbnb": "0xae13d989daC2f0dEbFf460aC112a837C89BAa7cd",
+    "forwardVault": {
+      "codeHash": "0xccdb294b118791ee2af12a75f5bda560ab96f51a3320878bc3ef7fa133266686",
+      "beacon": "0xba624567366c686573d933b3c129733f9f1fe2c1"
+    }
   },
   "openFourPreset": "1778027615723",
   "flapPortal": "0x000042108465206185A077Edc3F3fd2b49060000",
@@ -21,5 +25,5 @@
     "kms": "0x1F7CAD0c05fDED5F988683AdfDB4F242b310cdcB",
     "inputVerifier": "0xDd378841F0125656b97818d9d371e1027Df4c424"
   },
-  "startBlock": 150803323
+  "startBlock": 150805623
 }

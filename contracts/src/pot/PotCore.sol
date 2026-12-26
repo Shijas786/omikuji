@@ -47,6 +47,8 @@ abstract contract PotCore {
     uint64 public prizeUnits;
     uint64 public totalTickets;
     uint64 public drawWeight;
+    /// @dev Jackpot of a cancelled draw. An upper bound: the winner may have been paid before the cancel.
+    uint64 public carriedUnits;
 
     /// @dev What anyone can check about a past draw.
     struct DrawRecord {
@@ -192,17 +194,21 @@ abstract contract PotCore {
         if (block.timestamp < roundEndsAt) revert TooEarly();
         uint256 rate = cbnb.rate();
         uint256 units = address(this).balance / rate;
-        if (players.length < MIN_PLAYERS || units == 0) revert EmptyRound();
+        if (players.length < MIN_PLAYERS || units + carriedUnits == 0) revert EmptyRound();
 
         uint128 weight = totalWeight();
         if (weight == 0 || weight > type(uint64).max) revert EmptyRound();
         drawWeight = uint64(weight);
         drawStartedAt = block.timestamp;
 
-        uint256 amount = units * rate;
-        wbnb.deposit{value: amount}();
-        IERC20(address(wbnb)).forceApprove(address(cbnb), amount);
-        cbnb.wrap(address(this), amount);
+        if (units > 0) {
+            uint256 amount = units * rate;
+            wbnb.deposit{value: amount}();
+            IERC20(address(wbnb)).forceApprove(address(cbnb), amount);
+            cbnb.wrap(address(this), amount);
+        }
+        units += carriedUnits;
+        carriedUnits = 0;
 
         // target = floor(random * weight / 2^64), so no ticket is favoured by a visible amount.
         euint128 wide = FHE.mul(FHE.asEuint128(FHE.randEuint64()), weight);
@@ -255,6 +261,7 @@ abstract contract PotCore {
         if (!drawing) revert NoDraw();
         if (block.timestamp < drawStartedAt + DRAW_TIMEOUT) revert TooEarly();
         drawing = false;
+        carriedUnits = prizeUnits;
         emit DrawCancelled(round);
         _openRound(round + 1);
     }

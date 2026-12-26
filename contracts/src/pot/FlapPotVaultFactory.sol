@@ -18,6 +18,10 @@ contract FlapPotVaultFactory is DirectLaunchVaultFactoryBase {
     ConfidentialBNB public immutable cbnb;
     PotDirectory public immutable directory;
     CoprocessorConfig internal _fhe;
+    /// @dev One ticket may cost at most 1% of the supply, so a round can always find enough players.
+    uint256 public constant MAX_TICKET_SHARE = 100;
+
+    error TicketTooBig();
 
     constructor(ConfidentialBNB cbnb_, PotDirectory directory_, CoprocessorConfig memory fhe) {
         cbnb = cbnb_;
@@ -32,9 +36,10 @@ contract FlapPotVaultFactory is DirectLaunchVaultFactoryBase {
         onlyHub
         returns (address vault)
     {
-        (, Distribution memory d, bytes memory data) = _validateLaunch(token, creator, launchKind, launchParams);
+        (IPortalTypes.CreateTaxTokenParams memory p, Distribution memory d, bytes memory data) = _validateLaunch(token, creator, launchKind, launchParams);
         _requireNoReserveDistribution(d);
         PotTerms memory terms = abi.decode(data, (PotTerms));
+        if (terms.ticketSize > p.totalSupply / MAX_TICKET_SHARE) revert TicketTooBig();
         vault = LibClone.deployDeterministicERC1967BeaconProxy(beacon, bytes32(uint256(uint160(token))));
         FlapPotVault(payable(vault)).initialize(token, cbnb, terms, directory, _fhe);
     }

@@ -9,6 +9,7 @@ export const potAbi = parseAbi([
   "function roundEndsAt() view returns (uint256)",
   "function drawing() view returns (bool)",
   "function cursor() view returns (uint256)",
+  "function carriedUnits() view returns (uint64)",
   "function playerCount() view returns (uint256)",
   "function totalTickets() view returns (uint64)",
   "function totalWeight() view returns (uint128)",
@@ -34,6 +35,9 @@ export const coinAbi = parseAbi([
   "function taxProcessor() view returns (address)",
   "function clonedVault() view returns (address)",
   "function dispatch()",
+]);
+export const coreAbi = parseAbi([
+  "function tokens(address) view returns (uint32 version, address creator, uint256 presetId, address token, string name, string symbol, uint256 maxSupply, uint256 saleAmount, uint256 raiseAmount, address quoteAsset, address vault, address curveModule, address tradeModule, address migrateModule, address tokenModule, address customData, uint256 createBlock, bool exists, bool paused, bool antiSniperEnabled)",
 ]);
 export const portalAbi = parseAbi(["function getLaunchVault(address) view returns (address vault, address factory)"]);
 export const factoryAbi = parseAbi(["function getPair(address,address) view returns (address)", "function factory() view returns (address)"]);
