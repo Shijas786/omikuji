@@ -60,6 +60,7 @@ let instance: Promise<Zama> | undefined;
 export const getZama = () =>
   (instance ??= (async () => {
     const sdk = await import("@zama-fhe/relayer-sdk/web");
-    await sdk.initSDK();
+    // WalletConnect verification needs a non-isolated page.
+    await sdk.initSDK({ thread: 0 });
     return new Zama(await sdk.createInstance({ ...sdk.SepoliaConfig, ...zamaConfig }));
   })().catch((e) => { instance = undefined; throw e; }));
