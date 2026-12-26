@@ -59,6 +59,62 @@ dialog h2 {
   height: 42px;
   color: var(--gold);
 }
+.wrapped {
+  flex-wrap: wrap;
+}
+.emptyHistory:not(:only-child) {
+  display: none;
+}
+.recovery {
+  background: #141413;
+  font-size: 14px;
+}
+.recovery summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--dim);
+  list-style: none;
+  padding: 16px clamp(18px, 2.3vw, 32px);
+  cursor: pointer;
+}
+.recovery summary::-webkit-details-marker {
+  display: none;
+}
+.recovery summary:hover,
+.recovery[open] summary {
+  color: var(--paper);
+}
+.recovery summary svg {
+  flex-shrink: 0;
+  width: 17px;
+  height: 17px;
+}
+.recovery summary svg:last-child {
+  margin-left: auto;
+  transition: transform 160ms;
+}
+.recovery[open] summary svg:last-child {
+  transform: rotate(180deg);
+  color: var(--gold);
+}
+.recovery form {
+  padding: 18px clamp(18px, 2.3vw, 32px) 22px;
+  border-top: 1px solid var(--line);
+}
+.recovery .field:focus-within {
+  border-color: var(--gold);
+}
+.recovery input {
+  display: block;
+  width: 100%;
+  padding: 0;
+  margin-top: 8px;
+  font: 500 15px/1.5 var(--mono);
+}
+.recovery button {
+  align-self: flex-start;
+}
 .balance {
   display: grid;
   grid-template-columns: 1.4fr 1fr 1fr auto;

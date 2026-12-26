@@ -9,8 +9,16 @@ import {
   Mail,
   Ticket,
   LogOut,
+  ChevronDown,
+  History,
 } from "lucide-react";
-import { type Address, type Hex, zeroHash, parseUnits } from "viem";
+import {
+  type Address,
+  type Hex,
+  zeroHash,
+  formatEther,
+  parseUnits,
+} from "viem";
 import { type Coin } from "./chain/api";
 import {
   readSealedBalance,
@@ -72,16 +80,15 @@ function Position({ c, me }: { c: Coin; me: Address }) {
 function Fortunes({ c, me }: { c: Coin; me: Address }) {
   const q = useCoin(c.coin, 15000);
   const [limit, more] = useState(12);
-  const rounds = q.data?.rounds
-    .filter((r) => r.finished || r.closed)
-    .map((r) => r.round)
-    .slice(0, limit);
+  const closed = q.data?.rounds.filter((r) => r.finished || r.closed);
+  const rounds = closed?.slice(0, limit).map((r) => r.round);
   const history = useQuery({
     queryKey: ["history", c.pot, me, rounds],
     queryFn: () => readFortunes(c.pot, me, rounds!),
-    enabled: !!rounds,
+    enabled: !!rounds?.length,
     staleTime: Infinity,
   });
+  if (!q.error && closed?.length === 0) return null;
   if (q.error || history.error || !history.data)
     return (
       <Status
@@ -91,28 +98,81 @@ function Fortunes({ c, me }: { c: Coin; me: Address }) {
     );
   return (
     <>
-      {!history.data.length ? (
-        <p>
-          No fortunes in the last {rounds?.length || 0} closed {c.symbol}{" "}
-          rounds.
-        </p>
-      ) : (
-        history.data.map((f) => (
-          <Link to={roundPath(c, f.round)} key={f.round} className="line">
-            <span className="inline">
-              <Mail className="gold" />
-              {c.symbol} · #{f.round}
-            </span>
-            <span className="inline gold">
-              Open <ArrowUpRight />
-            </span>
-          </Link>
-        ))
-      )}
-      {q.data!.rounds.length > limit && (
-        <button onClick={() => more(limit + 12)}>Load older rounds</button>
+      {history.data.map((f) => (
+        <Link to={roundPath(c, f.round)} key={f.round} className="line">
+          <span className="inline">
+            <Mail className="gold" />
+            {c.symbol} · #{f.round}
+          </span>
+          <span className="inline gold">
+            Open <ArrowUpRight />
+          </span>
+        </Link>
+      ))}
+      {closed && closed.length > limit && (
+        <button className="secondary" onClick={() => more(limit + 12)}>
+          Load older {c.symbol} rounds
+        </button>
       )}
     </>
+  );
+}
+
+function WrappedBalance({ balance }: { balance: bigint }) {
+  const { busy, run } = useWallet();
+  const [open, show] = useState(false);
+  const [amount, edit] = useState("");
+  const value =
+    /^\d*\.?\d{0,18}$/.test(amount) && /\d/.test(amount)
+      ? parseUnits(amount, 18)
+      : 0n;
+  return (
+    <div className="panel padded split wrapped">
+      <Stat label="Wrapped BNB">{bnb(balance)} WBNB</Stat>
+      <button
+        className="secondary"
+        disabled={busy}
+        onClick={() => {
+          edit("");
+          show(true);
+        }}
+      >
+        Unwrap to BNB
+      </button>
+      {open && (
+        <Dialog close={() => show(false)}>
+          <h2>Unwrap to BNB</h2>
+          <p>
+            Convert wrapped BNB to spendable BNB at a 1:1 rate. You pay a
+            network fee.
+          </p>
+          <small>Available: {formatEther(balance)} WBNB</small>
+          <div className="field">
+            <label htmlFor="unwrap">Amount in WBNB</label>
+            <div className="inputLine">
+              <input
+                id="unwrap"
+                inputMode="decimal"
+                placeholder="0"
+                value={amount}
+                onChange={(e) => edit(e.target.value)}
+              />
+              <button onClick={() => edit(formatEther(balance))}>Max</button>
+            </div>
+          </div>
+          <button
+            className="primary"
+            disabled={busy || !value || value > balance}
+            onClick={() => {
+              show(false);
+              void run("Unwrap BNB", (w) => unwrapWbnb(w, value));
+            }}
+          >
+            Confirm unwrap
+          </button>
+        </Dialog>
+      )}
+    </div>
   );
 }
 
@@ -226,20 +286,13 @@ function Balances({ me }: { me: Address }) {
           </>
         )}
       </section>
-      {q.data && q.data[2] > 0n && (
-        <div className="panel padded split">
-          <Stat label="Wrapped BNB">{bnb(q.data[2])} WBNB</Stat>
-          <button
-            className="secondary"
-            disabled={busy}
-            onClick={() => run("Unwrap BNB", (w) => unwrapWbnb(w, q.data[2]))}
-          >
-            Unwrap to BNB
-          </button>
-        </div>
-      )}
-      <details className="panel padded">
-        <summary>Finish an interrupted cash out</summary>
+      {q.data && q.data[2] > 0n && <WrappedBalance balance={q.data[2]} />}
+      <details className="panel recovery">
+        <summary>
+          <History />
+          Finish an interrupted cash out
+          <ChevronDown />
+        </summary>
         <form
           className="stack"
           onSubmit={async (event) => {
@@ -276,15 +329,18 @@ function Balances({ me }: { me: Address }) {
             . This publishes the amount and may identify the winner. It does not
             take another payment from your sealed balance.
           </p>
-          <label>
-            First cash-out transaction hash
+          <div className="field">
+            <label htmlFor="request">First cash-out transaction hash</label>
             <input
+              id="request"
               name="request"
+              spellCheck={false}
+              autoComplete="off"
               placeholder="0x…"
               pattern="0x[0-9a-fA-F]{64}"
               required
             />
-          </label>
+          </div>
           <button className="secondary" disabled={busy}>
             Publish amount and finish
           </button>
@@ -353,7 +409,9 @@ export function MyWallet() {
         </section>
       ) : (
         <>
-          <Balances me={me} key={me} />
+          <div className="stack">
+            <Balances me={me} key={me} />
+          </div>
           {q.error || !q.data ? (
             <Status error={q.error} retry={q.refetch} />
           ) : (
@@ -372,9 +430,14 @@ export function MyWallet() {
                   <Mail />
                   Past fortunes
                 </h3>
-                {q.data.map((c) => (
-                  <Fortunes key={c.coin} c={c} me={me} />
-                ))}
+                <div>
+                  {q.data.map((c) => (
+                    <Fortunes key={c.coin} c={c} me={me} />
+                  ))}
+                  <p className="emptyHistory">
+                    Your fortunes will appear here after a draw.
+                  </p>
+                </div>
               </section>
             </div>
           )}
