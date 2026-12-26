@@ -2,7 +2,7 @@ import { encodeAbiParameters, getContractAddress, keccak256, parseAbiParameters,
 import { coreAbi, createArgsAbi, flapPortalAbi } from "./abi";
 import { signLaunch } from "./api";
 import { send, type Wallet } from "./actions";
-import { config, publicClient } from "./config";
+import { config, FLAP_TAX_SECONDS, publicClient } from "./config";
 
 export interface JackpotTerms {
   /** Seconds, 60 to 30 days. */
@@ -74,7 +74,7 @@ export async function launchOnFlap(wallet: Wallet, form: LaunchForm, poolBnb = F
   const params = {
     name: form.name, symbol: form.symbol, meta: "bafkreig4y5nwb4izyilbbmiydumvkld446d4k7j4ohg3x3q2lfel3fo4yq",
     totalSupply: supply, salt: await mineSalt(), quoteToken: zeroAddress, dexId: 0, poolQuote: poolBnb, poolToken: supply,
-    buyTaxRate: rate, sellTaxRate: rate, taxDuration: 30 * 86_400, antiFarmerDuration: 86_400,
+    buyTaxRate: rate, sellTaxRate: rate, taxDuration: FLAP_TAX_SECONDS, antiFarmerDuration: 86_400,
     feeConfigs: [{ feeType: 4, bps: 10_000, configData: encodeAbiParameters(parseAbiParameters("(address, bytes)"), [[config.omikuji.flapFactory, vaultData]]) }],
     antiSniperMode: 0, exemptWindow: 0, exemptAddrs: [], creatorBuyQuote: 0n, extensionID: zeroHash, extensionData: "0x" as Hex, commissionReceiver: zeroAddress,
   };

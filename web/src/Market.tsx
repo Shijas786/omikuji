@@ -167,6 +167,7 @@ function TradeBox({ c }: { c: CoinDetail }) {
         c.coin,
         address ?? zeroAddress,
         delayed,
+        c.createdAt,
       ),
     enabled: delayed > 0n && isTrade && delayed === value,
     retry: false,
@@ -206,7 +207,8 @@ function TradeBox({ c }: { c: CoinDetail }) {
   const submit = async () => {
     const tx = await run(mode, async (w) => {
       if (isBuy) return buy(w, c.platform, c.coin, value, 300, quote.data);
-      if (mode === "Sell") return sell(w, c.platform, c.coin, value, 300, quote.data);
+      if (mode === "Sell")
+        return sell(w, c.platform, c.coin, value, 300, quote.data);
       if (mode === "Lock") return lock(w, c.coin, c.pot, value);
       return unlock(w, c.pot);
     });
@@ -298,8 +300,8 @@ function TradeBox({ c }: { c: CoinDetail }) {
             </strong>
           </div>
           <small>
-            Includes trading tax. The trade stops if the price moves against you
-            by more than 3%.
+            Includes any trading tax. The trade stops if the price moves against
+            you by more than 3%.
           </small>
         </>
       ) : isUnlock ? (

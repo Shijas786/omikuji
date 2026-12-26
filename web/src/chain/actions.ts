@@ -1,7 +1,8 @@
 import { type Account, type Address, type Hex, type WalletClient, maxUint256, parseEventLogs } from "viem";
 import { bscTestnet } from "viem/chains";
 import { coreAbi, cbnbAbi, erc20Abi, potAbi, routerAbi, toolsAbi } from "./abi";
-import { CBNB_UNIT, config, publicClient } from "./config";
+import { CBNB_UNIT, config, FLAP_TAX_SECONDS, publicClient } from "./config";
+import { getCoin } from "./api";
 
 export type Platform = "openfour" | "flap";
 export type Wallet = WalletClient & { account: Account };
@@ -56,23 +57,30 @@ async function ensureAllowance(wallet: Wallet, token: Address, spender: Address,
   throw new Error("Approval confirmed but not visible yet. Please try again in a moment.");
 }
 
+async function afterFlapTax(coin: Address, amount: bigint, createdAt?: number) {
+  const start = createdAt ?? (await getCoin(coin)).createdAt;
+  const { timestamp } = await publicClient.getBlock();
+  return timestamp >= BigInt(start + FLAP_TAX_SECONDS) ? amount : (amount * 97n) / 100n;
+}
+
 /** Coins received for `bnb`, after tax. */
-export async function quoteBuy(platform: Platform, coin: Address, trader: Address, bnb: bigint): Promise<bigint> {
+export async function quoteBuy(platform: Platform, coin: Address, trader: Address, bnb: bigint, createdAt?: number): Promise<bigint> {
   if (platform === "openfour") {
     const { result } = await publicClient.simulateContract({ address: config.openFour.tools, abi: toolsAbi, functionName: "estimateBuyByBudget", args: [coin, trader, bnb, 0n, "0x"] });
     return result.tokenAmount;
   }
   const out = await publicClient.readContract({ address: config.pancakeV2Router, abi: routerAbi, functionName: "getAmountsOut", args: [bnb, [config.openFour.wbnb, coin]] });
-  return (out[1] * 97n) / 100n;
+  return afterFlapTax(coin, out[1], createdAt);
 }
 
 /** BNB received for `amount` coins, after tax. */
-export async function quoteSell(platform: Platform, coin: Address, trader: Address, amount: bigint): Promise<bigint> {
+export async function quoteSell(platform: Platform, coin: Address, trader: Address, amount: bigint, createdAt?: number): Promise<bigint> {
   if (platform === "openfour") {
     const { result } = await publicClient.simulateContract({ address: config.openFour.tools, abi: toolsAbi, functionName: "estimateSell", args: [coin, trader, amount, 0n, "0x"] });
     return result.userReceives;
   }
-  const out = await publicClient.readContract({ address: config.pancakeV2Router, abi: routerAbi, functionName: "getAmountsOut", args: [(amount * 97n) / 100n, [coin, config.openFour.wbnb]] });
+  const net = await afterFlapTax(coin, amount, createdAt);
+  const out = await publicClient.readContract({ address: config.pancakeV2Router, abi: routerAbi, functionName: "getAmountsOut", args: [net, [coin, config.openFour.wbnb]] });
   return out[1];
 }
 
