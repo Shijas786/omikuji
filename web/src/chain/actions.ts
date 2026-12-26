@@ -1,4 +1,4 @@
-import { type Account, type Address, type Hex, type WalletClient, maxUint256, parseEventLogs } from "viem";
+import { type Account, type Address, type Hex, type WalletClient, type TransactionReceipt, isAddressEqual, maxUint256, parseEventLogs } from "viem";
 import { bscTestnet } from "viem/chains";
 import { coreAbi, cbnbAbi, erc20Abi, potAbi, routerAbi, toolsAbi } from "./abi";
 import { CBNB_UNIT, config, FLAP_TAX_SECONDS, publicClient } from "./config";
@@ -157,7 +157,15 @@ export async function cashOut(wallet: Wallet, zama: Decryptor, units: bigint, on
   const input = await zama.encryptAmount(units, me);
   onStep?.("request");
   const { receipt } = await send(wallet, { address: cbnb, abi: cbnbAbi, functionName: "unwrap", args: [me, me, input.handle, input.proof] });
-  const [request] = parseEventLogs({ abi: cbnbAbi, logs: receipt.logs, eventName: "UnwrapRequested" });
+  return finishCashOut(wallet, zama, receipt, onStep);
+}
+
+/** A confirmed request can be finished from its receipt without debiting the balance again. */
+export async function finishCashOut(wallet: Wallet, zama: Decryptor, receipt: TransactionReceipt, onStep?: (step: "reveal" | "finish") => void) {
+  const cbnb = config.omikuji.cbnb;
+  const request = parseEventLogs({ abi: cbnbAbi, logs: receipt.logs, eventName: "UnwrapRequested" })
+    .find((event) => isAddressEqual(event.address, cbnb) && isAddressEqual(event.args.receiver, wallet.account.address));
+  if (!request) throw new Error("No cash-out request for this wallet in that transaction.");
   onStep?.("reveal");
   const { value, proof } = await zama.revealPublic(request.args.unwrapRequestId);
   onStep?.("finish");
