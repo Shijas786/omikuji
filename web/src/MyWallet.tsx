@@ -17,8 +17,10 @@ import {
   readFortunes,
   cashOut,
   finishCashOut,
+  unwrapWbnb,
 } from "./chain/actions";
-import { addressUrl, publicClient } from "./chain/config";
+import { addressUrl, config, publicClient } from "./chain/config";
+import { erc20Abi } from "./chain/abi";
 import { getZama } from "./chain/zama";
 import { useWallet, Dialog } from "./Wallet";
 import {
@@ -122,6 +124,12 @@ function Balances({ me }: { me: Address }) {
       Promise.all([
         publicClient.getBalance({ address: me }),
         readSealedBalance(me),
+        publicClient.readContract({
+          address: config.openFour.wbnb,
+          abi: erc20Abi,
+          functionName: "balanceOf",
+          args: [me],
+        }),
       ]),
     refetchInterval: 12000,
   });
@@ -218,6 +226,18 @@ function Balances({ me }: { me: Address }) {
           </>
         )}
       </section>
+      {q.data && q.data[2] > 0n && (
+        <div className="panel padded split">
+          <Stat label="Wrapped BNB">{bnb(q.data[2])} WBNB</Stat>
+          <button
+            className="secondary"
+            disabled={busy}
+            onClick={() => run("Unwrap BNB", (w) => unwrapWbnb(w, q.data[2]))}
+          >
+            Unwrap to BNB
+          </button>
+        </div>
+      )}
       <details className="panel padded">
         <summary>Finish an interrupted cash out</summary>
         <form
