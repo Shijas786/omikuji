@@ -1,0 +1,20 @@
+[profile.default]
+src = "src"
+libs = ["node_modules"]
+solc = "0.8.27"
+evm_version = "cancun"
+optimizer = true
+optimizer_runs = 200
+isolate = true
+remappings = [
+  "forge-std/=node_modules/forge-std/src/",
+  "@fhevm/solidity/=node_modules/@fhevm/solidity/",
+  "@fhevm/forge/=node_modules/@fhevm/forge/src/",
+  "encrypted-types/=node_modules/encrypted-types/",
+  "@openzeppelin/confidential-contracts/=node_modules/@openzeppelin/confidential-contracts/",
+  "@openzeppelin/contracts/=node_modules/@openzeppelin/contracts/",
+  "@openzeppelin/contracts-upgradeable/=node_modules/@openzeppelin/contracts-upgradeable/",
+  "@openzeppelin/=node_modules/@openzeppelin/contracts/",
+  "@openzeppelin-contracts-upgradeable/=node_modules/@openzeppelin/contracts-upgradeable/",
+  "solady/=node_modules/solady/src/"
+]
