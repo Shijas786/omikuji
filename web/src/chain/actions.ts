@@ -9,18 +9,51 @@ const GAS = { gasPrice: 100_000_000n } as const;
 const deadline = () => BigInt(Math.floor(Date.now() / 1000) + 600);
 const withSlippage = (amount: bigint, bps: number) => (amount * BigInt(10_000 - bps)) / 10_000n;
 
+// Consecutive RPC requests can land on nodes at different heights.
+const lastNonce = new Map<string, number>();
+const sending = new Map<string, Promise<Hex>>();
+
+async function broadcast(wallet: Wallet, write: (nonce?: number) => Promise<Hex>) {
+  if (wallet.account.type !== "local") return write();
+  const address = wallet.account.address;
+  const key = address.toLowerCase();
+  const previous = sending.get(key);
+  const next = (async () => {
+    await previous?.catch(() => undefined);
+    const pending = await publicClient.getTransactionCount({ address, blockTag: "pending" });
+    const nonce = Math.max(pending, (lastNonce.get(key) ?? -1) + 1);
+    const hash = await write(nonce);
+    lastNonce.set(key, nonce);
+    return hash;
+  })();
+  sending.set(key, next);
+  try {
+    return await next;
+  } finally {
+    if (sending.get(key) === next) sending.delete(key);
+  }
+}
+
 /** Simulate first so a failure explains itself before the wallet opens, then send and wait. */
 export async function send(wallet: Wallet, call: { address: Address; abi: any; functionName: string; args?: readonly unknown[]; value?: bigint }) {
   await publicClient.simulateContract({ account: wallet.account, ...call } as any);
-  const hash = await wallet.writeContract({ ...call, ...GAS, account: wallet.account, chain: bscTestnet } as any);
+  const hash = await broadcast(wallet, (nonce) => wallet.writeContract({
+    ...call, ...GAS, account: wallet.account, chain: bscTestnet, ...(nonce === undefined ? {} : { nonce }),
+  } as any));
   const receipt = await publicClient.waitForTransactionReceipt({ hash });
   if (receipt.status !== "success") throw new Error("The transaction failed on chain");
   return { hash, receipt };
 }
 
 async function ensureAllowance(wallet: Wallet, token: Address, spender: Address, amount: bigint) {
-  const allowance = await publicClient.readContract({ address: token, abi: erc20Abi, functionName: "allowance", args: [wallet.account.address, spender] });
-  if (allowance < amount) await send(wallet, { address: token, abi: erc20Abi, functionName: "approve", args: [spender, maxUint256] });
+  const allowance = () => publicClient.readContract({ address: token, abi: erc20Abi, functionName: "allowance", args: [wallet.account.address, spender] });
+  if (await allowance() >= amount) return;
+  await send(wallet, { address: token, abi: erc20Abi, functionName: "approve", args: [spender, maxUint256] });
+  for (let i = 0; i < 20; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    if (await allowance() >= amount) return;
+  }
+  throw new Error("Approval confirmed but not visible yet. Please try again in a moment.");
 }
 
 /** Coins received for `bnb`, after tax. */
