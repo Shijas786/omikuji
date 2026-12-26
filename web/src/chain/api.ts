@@ -9,12 +9,14 @@ export interface Round { round: number; prizeUnits: bigint; weight: bigint; play
 export interface PotState {
   pot: bigint; round: bigint; roundLength: number; roundStartedAt: bigint; roundEndsAt: bigint; drawing: boolean; cursor: bigint;
   playerCount: bigint; totalTickets: bigint; totalWeight: bigint; maxTickets: bigint; ticketSize: bigint; minLock: bigint;
+  /** Jackpot moved on from a cancelled draw, in cBNB units. */
+  carriedUnits: bigint;
 }
 export interface Coin { coin: Address; pot: Address; platform: Platform; name: string; symbol: string; supply: bigint; createdAt: number; pair: Address | null; lastPrice: bigint | null; tradeCount: number; state: PotState }
 export interface CoinDetail extends Coin { trades: Trade[]; fills: Fill[]; rounds: Round[] }
 export type Activity = (Omit<Trade, "side"> | Fill) & { side: "buy" | "sell" | "fill"; coin: Address; symbol: string };
 
-const BIG = new Set(["coins", "bnb", "price", "tax", "prizeUnits", "weight", "players", "startedAt", "pot", "round", "roundStartedAt", "roundEndsAt", "cursor", "playerCount", "totalTickets", "totalWeight", "maxTickets", "ticketSize", "minLock", "supply", "lastPrice"]);
+const BIG = new Set(["coins", "bnb", "price", "tax", "prizeUnits", "weight", "players", "startedAt", "pot", "round", "roundStartedAt", "roundEndsAt", "cursor", "playerCount", "totalTickets", "totalWeight", "maxTickets", "ticketSize", "minLock", "carriedUnits", "supply", "lastPrice"]);
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(BASE + path, init);
   const body = JSON.parse(await res.text(), (k, v) => (BIG.has(k) && typeof v === "string" && /^\d+$/.test(v) ? BigInt(v) : v));

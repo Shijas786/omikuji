@@ -1,9 +1,9 @@
 import http from "node:http";
 import fs from "node:fs";
-import { createPublicClient, createWalletClient, http as rpc, fallback, decodeAbiParameters, parseAbiParameters, encodePacked, keccak256, getAddress, isAddress, isHex, parseEventLogs } from "viem";
+import { createPublicClient, createWalletClient, http as rpc, fallback, decodeAbiParameters, parseAbiParameters, encodePacked, keccak256, getAddress, isAddress, isHex, parseEventLogs, stringToBytes } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { bscTestnet } from "viem/chains";
-import { potAbi, directoryAbi, coinAbi, portalAbi, factoryAbi, eventsAbi } from "./abi.mjs";
+import { potAbi, directoryAbi, coreAbi, coinAbi, portalAbi, factoryAbi, eventsAbi } from "./abi.mjs";
 
 const cfg = JSON.parse(fs.readFileSync(new URL("./bsc-testnet.json", import.meta.url)));
 const RPCS = (process.env.RPC_URLS || "https://bsc-testnet-rpc.publicnode.com,https://data-seed-prebsc-1-s1.bnbchain.org:8545").split(",");
@@ -16,7 +16,9 @@ const BATCH = 6n; // stays under the per-transaction encrypted compute limit
 const RANGE = 5_000n;
 const MIN_PRIZE = 10n ** 14n; // the keeper skips draws worth less than their gas
 const MAX_TRADES = 500;
-const ZERO = "0x0000000000000000000000000000000000000000";
+const FORWARD_VAULT = keccak256(stringToBytes("SafuSkill.ForwardVault.v1"));
+const BEACON_SLOT = "0xa3f0ad74e5423aebfd80d3ef4346578335a9a72aeaee59ff6cb3582b35133d50";
+const CLONE_OF_TEMPLATE = `0x363d3d373d3d3d363d73${cfg.omikuji.openFourTemplate.slice(2).toLowerCase()}5af43d82803e903d91602b57fd5bf3`;
 const lower = (a) => a.toLowerCase();
 
 const coins = new Map(); // coin -> record
@@ -29,14 +31,15 @@ const maybe = (p) => p.catch(() => null);
 
 /** A listing counts only when the coin really pays its tax into this pot and the pot runs our code. */
 async function verify({ pot, coin }) {
-  const [vault, factory] = (await maybe(read(cfg.flapPortal, portalAbi, "getLaunchVault", [coin]))) ?? [ZERO, ZERO];
+  const [vault, factory] = await read(cfg.flapPortal, portalAbi, "getLaunchVault", [coin]);
   if (lower(factory) === lower(cfg.omikuji.flapFactory) && lower(vault) === lower(pot)) return "flap";
-  const forward = await maybe(read(coin, coinAbi, "founder"));
-  if (!forward || forward === ZERO) return null;
-  const clone = await maybe(read(forward, coinAbi, "clonedVault"));
-  const code = (await maybe(client.getCode({ address: pot }))) ?? "0x";
-  const genuine = code.length === 92 && code.includes(lower(cfg.omikuji.openFourTemplate).slice(2));
-  return clone && lower(clone) === lower(pot) && genuine ? "openfour" : null;
+  const runtime = await read(cfg.openFour.core, coreAbi, "tokens", [coin]);
+  if (!runtime[17] || runtime[2] !== BigInt(cfg.openFourPreset)) return null;
+  if ((await client.getCode({ address: pot })) !== CLONE_OF_TEMPLATE) return null;
+  const forward = await read(coin, coinAbi, "founder");
+  const [code, beacon] = await Promise.all([client.getCode({ address: forward }), client.getStorageAt({ address: forward, slot: BEACON_SLOT })]);
+  if (!code || keccak256(code) !== cfg.openFour.forwardVault.codeHash || BigInt(beacon) !== BigInt(cfg.openFour.forwardVault.beacon)) return null;
+  return lower(await read(forward, coinAbi, "clonedVault")) === lower(pot) ? "openfour" : null;
 }
 
 async function discover() {
@@ -61,7 +64,7 @@ async function discover() {
 }
 
 async function refresh(c) {
-  const names = ["pot", "round", "roundLength", "roundStartedAt", "roundEndsAt", "drawing", "cursor", "playerCount", "totalTickets", "totalWeight", "maxTickets", "ticketSize", "minLock"];
+  const names = ["pot", "round", "roundLength", "roundStartedAt", "roundEndsAt", "drawing", "cursor", "playerCount", "totalTickets", "totalWeight", "maxTickets", "ticketSize", "minLock", "carriedUnits"];
   const values = await Promise.all(names.map((n) => read(c.pot, potAbi, n)));
   c.state = Object.fromEntries(names.map((n, i) => [n, values[i]]));
   for (let r = 1; r <= Number(c.state.round); r++) {
@@ -71,7 +74,7 @@ async function refresh(c) {
   }
 }
 
-function ingest(logs) {
+async function ingest(logs) {
   const byPot = new Map([...coins.values()].map((c) => [lower(c.pot), c]));
   const byPair = new Map([...coins.values()].filter((c) => c.pair).map((c) => [lower(c.pair), c]));
   for (const log of parseEventLogs({ abi: eventsAbi, logs, strict: true })) {
@@ -84,7 +87,10 @@ function ingest(logs) {
       const c = byPair.get(at);
       const [ci, qi, co, qo] = c.coinIsToken0 ? [a.amount0In, a.amount1In, a.amount0Out, a.amount1Out] : [a.amount1In, a.amount0In, a.amount1Out, a.amount0Out];
       const buy = qi > 0n && co > 0n, amount = buy ? co : ci, bnb = buy ? qi : qo;
-      if (amount > 0n) c.trades.push({ ...base, side: buy ? "buy" : "sell", trader: a.to, coins: amount, bnb, price: (bnb * 10n ** 18n) / amount, tax: 0n });
+      if (amount === 0n) continue;
+      // On a sale the pair pays the router, so the seller is whoever sent the transaction.
+      const trader = buy ? a.to : (await client.getTransaction({ hash: base.tx })).from;
+      c.trades.push({ ...base, side: buy ? "buy" : "sell", trader, coins: amount, bnb, price: (bnb * 10n ** 18n) / amount, tax: 0n });
     } else if (byPot.has(at)) {
       const c = byPot.get(at);
       if (log.eventName === "PotFilled") c.fills.push({ ...base, bnb: a.amount });
@@ -97,13 +103,12 @@ function ingest(logs) {
   for (const c of coins.values()) for (const k of ["trades", "fills"]) if (c[k].length > MAX_TRADES) c[k] = c[k].slice(-MAX_TRADES);
 }
 
-async function scan() {
-  const head = (await client.getBlockNumber()) - 3n;
+async function scan(head) {
   scanned ??= BigInt(process.env.START_BLOCK ?? cfg.startBlock) - 1n;
   while (scanned < head) {
     const to = scanned + RANGE < head ? scanned + RANGE : head;
     const address = [cfg.openFour.core, ...[...coins.values()].flatMap((c) => (c.pair ? [c.pot, c.pair] : [c.pot]))];
-    ingest(await client.getLogs({ address, fromBlock: scanned + 1n, toBlock: to }));
+    await ingest(await client.getLogs({ address, fromBlock: scanned + 1n, toBlock: to }));
     scanned = to;
   }
 }
@@ -137,14 +142,16 @@ async function keep(c) {
     if (held && held > 10n ** 14n) await send(processor, coinAbi, "dispatch").catch(() => {});
   }
   const due = Date.now() / 1000 > Number(s.roundEndsAt) + 2;
-  if (due && s.playerCount >= 3n && s.pot >= MIN_PRIZE) await send(c.pot, potAbi, "startDraw");
+  if (due && s.playerCount >= 3n && s.pot + s.carriedUnits * 10n ** 12n >= MIN_PRIZE) await send(c.pot, potAbi, "startDraw");
 }
 
 async function loop() {
   try {
+    // Fixed before discovery, so every coin with events up to this block is already known when they are read.
+    const head = (await client.getBlockNumber()) - 3n;
     await discover();
     await Promise.all([...coins.values()].map(refresh));
-    await scan();
+    await scan(head);
     healthy = Date.now();
     for (const c of coins.values()) await keep(c).catch((e) => console.error("keeper", c.symbol, e.shortMessage ?? e.message));
   } catch (e) {
@@ -159,12 +166,25 @@ const CREATE_ARGS = parseAbiParameters([
   "struct Init { string name; string symbol; string tokenUri; uint256 maxSupply; uint256 saleAmount; uint256 raiseAmount; address quoteAsset; bytes32 tokenSalt; bytes tokenParams; bytes vaultParams; bytes curveParams; bytes tradeParams; bytes migrateParams; bytes customDataParams; }",
 ]);
 
+/** founder, buy fee, sell fee, founder share, holder share, burn share, liquidity share, minimum share, vault type, vault params */
+const TAX_ARGS = parseAbiParameters("(address, uint256, uint256, uint256, uint256, uint256, uint256, uint256, bytes32, bytes)");
+
 /** The OpenFour testnet core only accepts creations signed by its operator, so the server signs launches that use our jackpot. */
 async function signLaunch({ caller, createArgs }) {
   if (!isAddress(caller ?? "") || !isHex(createArgs ?? "") || createArgs.length > 20_000) throw new Error("Bad request");
   const [a] = decodeAbiParameters(CREATE_ARGS, createArgs);
   if (a.presetId !== BigInt(cfg.openFourPreset)) throw new Error("Unsupported preset");
-  if (!Object.values(a.init).some((v) => typeof v === "string" && v.toLowerCase().includes(cfg.omikuji.openFourTemplate.slice(2).toLowerCase()))) throw new Error("This coin has no jackpot");
+  let tax, terms;
+  try {
+    [tax] = decodeAbiParameters(TAX_ARGS, a.init.tokenParams);
+    const [[template, data]] = decodeAbiParameters(parseAbiParameters("(address, bytes)"), tax[9]);
+    if (lower(template) !== lower(cfg.omikuji.openFourTemplate)) throw 0;
+    terms = decodeAbiParameters(parseAbiParameters("uint32, uint64, uint256"), data);
+  } catch {
+    throw new Error("This coin has no Omikuji jackpot");
+  }
+  if (tax[8] !== FORWARD_VAULT || tax[3] !== 100n || lower(a.init.quoteAsset) !== lower(cfg.openFour.wbnb)) throw new Error("All trading tax must go to the jackpot in BNB");
+  if (terms[2] > a.init.maxSupply / 100n) throw new Error("One ticket can cost at most 1% of the supply");
   const digest = keccak256(encodePacked(["string", "uint256", "address", "bytes32"], ["createOpenFourToken", 97n, getAddress(caller), keccak256(createArgs)]));
   return { signature: await signer.signMessage({ message: { raw: digest } }) };
 }
@@ -222,8 +242,8 @@ http
         for await (const chunk of req) if ((body += chunk).length > 30_000) throw new Error("Too large");
         const input = JSON.parse(body);
         if (path === "/sign-launch") return reply(200, await signLaunch(input));
-        // The proxy appends the real client address last; earlier entries can be forged.
-        const ip = req.headers["x-forwarded-for"]?.split(",").at(-1).trim() ?? req.socket.remoteAddress;
+        // Behind a proxy that overwrites it, x-real-ip is the visitor. Anywhere else the header can be forged.
+        const ip = (process.env.TRUST_PROXY === "1" && req.headers["x-real-ip"]) || req.socket.remoteAddress;
         if (path === "/fund-guest") return reply(200, await fundGuest(input.address, ip));
       }
       reply(404, { error: "Not found" });
