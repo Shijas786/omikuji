@@ -155,7 +155,7 @@ function WrappedBalance({ balance }: { balance: bigint }) {
                 inputMode="decimal"
                 placeholder="0"
                 value={amount}
-                onChange={(e) => edit(e.target.value)}
+                onChange={(e) => edit(e.target.value.replace(",", "."))}
               />
               <button onClick={() => edit(formatEther(balance))}>Max</button>
             </div>
@@ -365,7 +365,7 @@ function Balances({ me }: { me: Address }) {
                 inputMode="decimal"
                 placeholder="0"
                 value={amount}
-                onChange={(e) => edit(e.target.value)}
+                onChange={(e) => edit(e.target.value.replace(",", "."))}
               />
               <button onClick={() => edit(units(sealed ?? 0n))}>Max</button>
             </div>
