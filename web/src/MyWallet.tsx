@@ -10,9 +10,14 @@ import {
   Ticket,
   LogOut,
 } from "lucide-react";
-import { type Address, zeroHash, parseUnits } from "viem";
+import { type Address, type Hex, zeroHash, parseUnits } from "viem";
 import { type Coin } from "./chain/api";
-import { readSealedBalance, readFortunes, cashOut } from "./chain/actions";
+import {
+  readSealedBalance,
+  readFortunes,
+  cashOut,
+  finishCashOut,
+} from "./chain/actions";
 import { addressUrl, publicClient } from "./chain/config";
 import { getZama } from "./chain/zama";
 import { useWallet, Dialog } from "./Wallet";
@@ -213,6 +218,58 @@ function Balances({ me }: { me: Address }) {
           </>
         )}
       </section>
+      <details className="panel padded">
+        <summary>Finish an interrupted cash out</summary>
+        <form
+          className="stack"
+          onSubmit={async (event) => {
+            event.preventDefault();
+            const form = event.currentTarget;
+            const hash = String(
+              new FormData(form).get("request"),
+            ).trim() as Hex;
+            const done = await run("Finish cash out", async (w, step) => {
+              const receipt = await publicClient.getTransactionReceipt({
+                hash,
+              });
+              return finishCashOut(w, await getZama(), receipt, (phase) =>
+                step(
+                  phase === "reveal"
+                    ? "Publishing the amount…"
+                    : "Receiving WBNB…",
+                ),
+              );
+            });
+            if (done) form.reset();
+          }}
+        >
+          <p>
+            If the first transaction went through, paste its hash from{" "}
+            <a
+              className="gold"
+              href={addressUrl(me)}
+              target="_blank"
+              rel="noreferrer"
+            >
+              your wallet history
+            </a>
+            . This publishes the amount and may identify the winner. It does not
+            take another payment from your sealed balance.
+          </p>
+          <label>
+            First cash-out transaction hash
+            <input
+              name="request"
+              placeholder="0x…"
+              pattern="0x[0-9a-fA-F]{64}"
+              required
+            />
+          </label>
+          <button className="secondary" disabled={busy}>
+            Publish amount and finish
+          </button>
+        </form>
+      </details>
       {modal && (
         <Dialog close={() => show(false)}>
           <h2>Cash out</h2>
