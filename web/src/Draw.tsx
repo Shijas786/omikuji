@@ -67,7 +67,7 @@ function Open({ c, r }: { c: CoinDetail; r: number }) {
             <p>
               {result
                 ? "Your prize is in your sealed balance."
-                : "Another fortune holds the jackpot."}
+                : "This fortune didn’t hold the jackpot."}
             </p>
             <small className="inline">
               <LockKeyhole />
@@ -143,7 +143,7 @@ export function Draw({ c, selector }: { c: CoinDetail; selector: ReactNode }) {
       </div>
       <div className="panel draw">
         <div className="visual">
-          {finished ? (
+          {finished || cancelled ? (
             <Open key={c.coin + r + wallet?.account.address} c={c} r={r} />
           ) : (
             <Scene />
@@ -212,7 +212,7 @@ export function Draw({ c, selector }: { c: CoinDetail; selector: ReactNode }) {
           </ol>
           <p>
             {cancelled
-              ? "The draw did not finish."
+              ? "The draw stopped early. If you received a fortune, you can still open it."
               : record
                 ? "All payouts look the same. One holds the jackpot, the rest hold zero. Only you can open yours."
                 : s.playerCount < 3n

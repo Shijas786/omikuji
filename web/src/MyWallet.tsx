@@ -66,7 +66,7 @@ function Fortunes({ c, me }: { c: Coin; me: Address }) {
   const q = useCoin(c.coin, 15000);
   const [limit, more] = useState(12);
   const rounds = q.data?.rounds
-    .filter((r) => r.finished)
+    .filter((r) => r.finished || r.closed)
     .map((r) => r.round)
     .slice(0, limit);
   const history = useQuery({
@@ -86,7 +86,7 @@ function Fortunes({ c, me }: { c: Coin; me: Address }) {
     <>
       {!history.data.length ? (
         <p>
-          No fortunes in the last {rounds?.length || 0} completed {c.symbol}{" "}
+          No fortunes in the last {rounds?.length || 0} closed {c.symbol}{" "}
           rounds.
         </p>
       ) : (
