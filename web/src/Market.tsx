@@ -205,8 +205,8 @@ function TradeBox({ c }: { c: CoinDetail }) {
   }
   const submit = async () => {
     const tx = await run(mode, async (w) => {
-      if (isBuy) return buy(w, c.platform, c.coin, value);
-      if (mode === "Sell") return sell(w, c.platform, c.coin, value);
+      if (isBuy) return buy(w, c.platform, c.coin, value, 300, quote.data);
+      if (mode === "Sell") return sell(w, c.platform, c.coin, value, 300, quote.data);
       if (mode === "Lock") return lock(w, c.coin, c.pot, value);
       return unlock(w, c.pot);
     });
