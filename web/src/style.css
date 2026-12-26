@@ -404,12 +404,6 @@ footer svg {
   height: 46px;
   flex-shrink: 0;
 }
-.initial {
-  display: inline-grid;
-  place-content: center;
-  border-radius: 50%;
-  font: 700 17px var(--title);
-}
 .heroCoin .avatar {
   width: 35px;
   height: 35px;

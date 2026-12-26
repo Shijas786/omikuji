@@ -84,6 +84,10 @@ select {
   padding: 10px;
   background: #1a1a19;
 }
+.filters .avatar {
+  width: 34px;
+  height: 34px;
+}
 .filters select {
   max-width: 235px;
 }
@@ -670,7 +674,8 @@ select {
   }
   .filters select {
     max-width: none;
-    width: 50%;
+    flex: 1;
+    min-width: 0;
     font-size: 13px;
   }
   .marketRow {
