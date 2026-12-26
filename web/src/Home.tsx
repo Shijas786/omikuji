@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { formatEther } from "viem";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowRight,
@@ -23,6 +24,7 @@ import {
   Identity,
   Time,
   jackpot,
+  jackpotWei,
   Scene,
   bnb,
   short,
@@ -32,6 +34,10 @@ import {
 } from "./shared";
 
 function Hero({ c }: { c: Coin }) {
+  const exact = formatEther(jackpotWei(c));
+  const amount = Number(exact).toLocaleString("en-US", {
+    maximumSignificantDigits: 3,
+  });
   return (
     <section className="hero panel">
       <Scene />
@@ -47,11 +53,11 @@ function Hero({ c }: { c: Coin }) {
           Live jackpot
         </div>
         <h1
-          key={jackpot(c)}
-          className={jackpot(c).length > 8 ? "amount compact" : "amount"}
-          title={String(c.state.pot) + " wei in the pot"}
+          key={amount}
+          className={amount.length > 8 ? "amount compact" : "amount"}
+          title={exact + " BNB"}
         >
-          {jackpot(c)}
+          {amount}
           <span>BNB</span>
         </h1>
         <p>Every trade fills it. One holder wins in secret.</p>

@@ -44,9 +44,17 @@ export const roundPath = (c: Coin, r: bigint | number = c.state.round) =>
   "/draw/" + c.coin + "/" + r;
 export const coinPath = (c: Coin) => "/coins/" + c.coin;
 export const proofPath = (c: Coin, r: number) => "/proof/" + c.coin + "/" + r;
-export const daruma = "0xAB73504b79c18624d0f31Ef90808B03921fC29F8";
+export const jackpotWei = (c: Coin) =>
+  c.state.pot + c.state.carriedUnits * CBNB_UNIT;
+const byJackpot = (list: Coin[]) =>
+  [...list].sort((a, b) => Number(jackpotWei(b) - jackpotWei(a)));
 export const useCoins = () =>
-  useQuery({ queryKey: ["coins"], queryFn: getCoins, refetchInterval: 8000 });
+  useQuery({
+    queryKey: ["coins"],
+    queryFn: getCoins,
+    select: byJackpot,
+    refetchInterval: 8000,
+  });
 export const useCoin = (coin?: Address, interval: number | false = 5000) =>
   useQuery({
     queryKey: ["coin", coin],
@@ -91,19 +99,43 @@ export function Time({ c }: { c: Coin }) {
     </span>
   );
 }
+const portraits: Record<string, string> = {
+  "0xab73504b79c18624d0f31ef90808b03921fc29f8": "daruma",
+  "0x1c57350e75ec85512ac3637d6057ba601885044a": "maneki",
+  "0xfdd1a37c1c34e72533fa86ff6d6607b19b1b8c11": "koi",
+};
+
 export function Avatar({ c }: { c: Coin }) {
-  return eq(c.coin, daruma) ? (
-    <img className="avatar" src="/daruma.svg" alt="" />
-  ) : (
-    <span
-      className="avatar initial"
-      style={{
-        background:
-          "hsl(" + (parseInt(c.coin.slice(-4), 16) % 360) + " 54% 30%)",
-      }}
-    >
-      {c.symbol.slice(0, 2)}
-    </span>
+  const portrait = portraits[c.coin.toLowerCase()];
+  if (portrait)
+    return <img className="avatar" src={`/${portrait}.svg`} alt="" />;
+
+  // Fold a different floral crest from each coin address.
+  const seed = Number.parseInt(c.coin.slice(2, 10), 16);
+  const hue = seed % 360;
+  const petals = 5 + ((seed >> 9) & 3);
+  const width = 9 + ((seed >> 12) & 7);
+  return (
+    <svg className="avatar" viewBox="0 0 100 100" aria-hidden="true">
+      <circle cx="50" cy="50" r="50" fill={`hsl(${hue} 49% 24%)`} />
+      {Array.from({ length: petals }, (_, i) => (
+        <g key={i} transform={`rotate(${(i * 360) / petals} 50 50)`}>
+          <path d={`M50 50l-${width} -25L50 7Z`} fill="#ffedc4" />
+          <path
+            d={`M50 50l${width} -25L50 7Z`}
+            fill={`hsl(${hue + 35} 78% 67%)`}
+          />
+        </g>
+      ))}
+      <circle
+        cx="50"
+        cy="50"
+        r="10"
+        fill="#ffba40"
+        stroke="#fff0ca"
+        strokeWidth="3"
+      />
+    </svg>
   );
 }
 export function Identity({ c }: { c: Coin }) {
@@ -210,6 +242,7 @@ export function Selected({
       {children(
         c,
         <div className="filters">
+          <Avatar c={c} />
           <select
             aria-label="Choose coin"
             value={c.coin}
