@@ -47,7 +47,7 @@ abstract contract PotCore {
     uint64 public prizeUnits;
     uint64 public totalTickets;
     uint64 public drawWeight;
-    /// @dev Jackpot of a cancelled draw. An upper bound: the winner may have been paid before the cancel.
+    /// @dev Jackpot of a draw cancelled before anyone was paid.
     uint64 public carriedUnits;
 
     /// @dev What anyone can check about a past draw.
@@ -261,7 +261,9 @@ abstract contract PotCore {
         if (!drawing) revert NoDraw();
         if (block.timestamp < drawStartedAt + DRAW_TIMEOUT) revert TooEarly();
         drawing = false;
-        carriedUnits = prizeUnits;
+        // Once payouts began the winner may already have the jackpot, and nobody can tell. Anything left still joins
+        // the next prize, but it is not announced and needs new BNB to start that draw.
+        if (cursor == 0) carriedUnits = prizeUnits;
         emit DrawCancelled(round);
         _openRound(round + 1);
     }

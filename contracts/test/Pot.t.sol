@@ -140,6 +140,27 @@ contract PotTest is TestFhevm {
         pot.startDraw();
     }
 
+    function test_partlyPaidJackpotIsNotAnnouncedAgain() public {
+        _join(1, 5 ether); _join(2, 5 ether); _join(3, 5 ether);
+        (bool ok,) = address(pot).call{value: 1 ether}("");
+        assertTrue(ok);
+        vm.warp(pot.roundEndsAt());
+        pot.startDraw();
+        pot.payNext(2);
+        vm.warp(block.timestamp + 1 days);
+        pot.cancelDraw();
+        assertEq(pot.carriedUnits(), 0);
+        _draw(3);
+        (uint64 announced,,,,) = pot.draws(2);
+        assertEq(announced, 1e6);
+        uint256 sum;
+        for (uint160 i = 1; i < 4; ++i) {
+            sum += decrypt(pot.payout(2, makeAddr(_name(i))), address(cbnb), _name(i));
+            if (i < 3) sum += decrypt(pot.payout(1, makeAddr(_name(i))), address(cbnb), _name(i));
+        }
+        assertEq(sum, 2e6);
+    }
+
     function testFuzz_weightsAlwaysAddUp(uint256 seed) public {
         for (uint160 i; i < 6; ++i) {
             _join(i, (2 + (seed >> (i * 8)) % 2000) * 1 ether);

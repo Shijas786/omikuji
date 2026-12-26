@@ -12,7 +12,7 @@ contract FlapForkTest is Test {
     IPortal P = IPortal(0x000042108465206185A077Edc3F3fd2b49060000);
     address constant WB = 0xae13d989daC2f0dEbFf460aC112a837C89BAa7cd;
     IR constant R = IR(0xc9D63ddCB9549578057EAB6A83a543DdFEE2b8c3);
-    address F = vm.envOr("FACTORY", address(0xE9148158B3139d88ac34518e183Dc7A71aF481a6));
+    address F = vm.envOr("FACTORY", address(0xEC0BF93595A9B49C01Cd07C0017a71e3566a2D4c));
     receive() external payable {}
     function launch(uint256 q, uint256 n) public returns (address token) {
         IPortalTypes.FeeConfig[] memory f = new IPortalTypes.FeeConfig[](1);

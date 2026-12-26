@@ -1,10 +1,10 @@
 {
   "chainId": 97,
   "omikuji": {
-    "cbnb": "0xFCD398B5b372294DDe248a962Ab0aD1178A10e8a",
-    "directory": "0xf0887380506BeCF0e3233763670eEFe3C212ea18",
-    "openFourTemplate": "0x32d772459687cBec3Ac8726a4d388CE3051DEc0a",
-    "flapFactory": "0xE9148158B3139d88ac34518e183Dc7A71aF481a6"
+    "cbnb": "0x7a91C264eFBa6bF7ecbaa2F279874A4A6c1d1e7a",
+    "directory": "0xA7AE5c75Ee8cdaC5531E36db3e9ACD4Cd9bcd817",
+    "openFourTemplate": "0xA8E23d45e4D0298Dfc95126d5C2783AB4BD91340",
+    "flapFactory": "0xEC0BF93595A9B49C01Cd07C0017a71e3566a2D4c"
   },
   "openFour": {
     "core": "0x16d0edD7968Fc689e759CFdEd8115dcd93b9288e",
@@ -25,5 +25,5 @@
     "kms": "0x1F7CAD0c05fDED5F988683AdfDB4F242b310cdcB",
     "inputVerifier": "0xDd378841F0125656b97818d9d371e1027Df4c424"
   },
-  "startBlock": 150805623
+  "startBlock": 150807082
 }

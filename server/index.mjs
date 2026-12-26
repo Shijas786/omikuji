@@ -77,7 +77,12 @@ async function refresh(c) {
 async function ingest(logs) {
   const byPot = new Map([...coins.values()].map((c) => [lower(c.pot), c]));
   const byPair = new Map([...coins.values()].filter((c) => c.pair).map((c) => [lower(c.pair), c]));
-  for (const log of parseEventLogs({ abi: eventsAbi, logs, strict: true })) {
+  const events = parseEventLogs({ abi: eventsAbi, logs, strict: true });
+  // On a pool sale the pair pays the router, so the seller is whoever sent the transaction. Looked up before anything
+  // is stored, so a failed lookup can be retried without storing the range twice.
+  const swaps = [...new Set(events.filter((e) => e.eventName === "Swap" && byPair.has(lower(e.address))).map((e) => e.transactionHash))];
+  const senders = new Map(await Promise.all(swaps.map(async (hash) => [hash, (await client.getTransaction({ hash })).from])));
+  for (const log of events) {
     const base = { tx: log.transactionHash, block: Number(log.blockNumber), index: log.logIndex };
     const a = log.args, at = lower(log.address);
     if (log.eventName === "TradeExecuted" && at === lower(cfg.openFour.core)) {
@@ -88,8 +93,7 @@ async function ingest(logs) {
       const [ci, qi, co, qo] = c.coinIsToken0 ? [a.amount0In, a.amount1In, a.amount0Out, a.amount1Out] : [a.amount1In, a.amount0In, a.amount1Out, a.amount0Out];
       const buy = qi > 0n && co > 0n, amount = buy ? co : ci, bnb = buy ? qi : qo;
       if (amount === 0n) continue;
-      // On a sale the pair pays the router, so the seller is whoever sent the transaction.
-      const trader = buy ? a.to : (await client.getTransaction({ hash: base.tx })).from;
+      const trader = buy ? a.to : senders.get(base.tx);
       c.trades.push({ ...base, side: buy ? "buy" : "sell", trader, coins: amount, bnb, price: (bnb * 10n ** 18n) / amount, tax: 0n });
     } else if (byPot.has(at)) {
       const c = byPot.get(at);
