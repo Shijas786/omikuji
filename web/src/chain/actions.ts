@@ -76,17 +76,18 @@ export async function quoteSell(platform: Platform, coin: Address, trader: Addre
   return out[1];
 }
 
-export async function buy(wallet: Wallet, platform: Platform, coin: Address, bnb: bigint, slippageBps = 300) {
-  const min = withSlippage(await quoteBuy(platform, coin, wallet.account.address, bnb), slippageBps);
+export async function buy(wallet: Wallet, platform: Platform, coin: Address, bnb: bigint, slippageBps = 300, displayedQuote?: bigint) {
+  const min = withSlippage(displayedQuote ?? await quoteBuy(platform, coin, wallet.account.address, bnb), slippageBps);
   if (min === 0n) throw new Error("That amount is too small to buy any coins");
   return platform === "openfour"
     ? send(wallet, { address: config.openFour.core, abi: coreAbi, functionName: "buyByBudget", args: [coin, bnb, min, 0n, "0x"], value: bnb })
     : send(wallet, { address: config.pancakeV2Router, abi: routerAbi, functionName: "swapExactETHForTokensSupportingFeeOnTransferTokens", args: [min, [config.openFour.wbnb, coin], wallet.account.address, deadline()], value: bnb });
 }
 
-export async function sell(wallet: Wallet, platform: Platform, coin: Address, amount: bigint, slippageBps = 300) {
+export async function sell(wallet: Wallet, platform: Platform, coin: Address, amount: bigint, slippageBps = 300, displayedQuote?: bigint) {
   const spender = platform === "openfour" ? config.openFour.core : config.pancakeV2Router;
-  const min = withSlippage(await quoteSell(platform, coin, wallet.account.address, amount), slippageBps);
+  const min = withSlippage(displayedQuote ?? await quoteSell(platform, coin, wallet.account.address, amount), slippageBps);
+  if (min === 0n) throw new Error("That amount is too small to sell");
   await ensureAllowance(wallet, coin, spender, amount);
   return platform === "openfour"
     ? send(wallet, { address: spender, abi: coreAbi, functionName: "sell", args: [coin, amount, min, 0n, "0x"] })
